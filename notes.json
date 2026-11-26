@@ -1,0 +1,25 @@
+{
+  "eingang": [],
+  "themen": [
+    {
+      "name": "Content Ideen",
+      "notizen": [
+        {
+          "titel": "Arbeiten mit der Meta Brille vorstellen",
+          "text": "POV Content: Ich setze die Meta Brille auf und stelle meine Arbeiten aus meiner Sicht vor.",
+          "datum": "26.11.2026"
+        },
+        {
+          "titel": "Neue Website mit Referenzen zeigen",
+          "text": "Durch meine neue Website führen und die Referenzen zeigen, gern auch mit der Meta Brille gefilmt.",
+          "datum": "26.11.2026"
+        },
+        {
+          "titel": "Mein Setup und meine KI Agenten",
+          "text": "Zeigen, wie mein Setup aufgebaut ist und wie meine KI Agenten zusammenarbeiten.",
+          "datum": "26.11.2026"
+        }
+      ]
+    }
+  ]
+}

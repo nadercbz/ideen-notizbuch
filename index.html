@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideen</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: #fff; }
+  body { font: 17px/1.55 -apple-system, "Helvetica Neue", Arial, sans-serif; max-width: 680px; margin: 0 auto; padding: 48px 20px 120px; }
+  h1 { font-size: 15px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; margin: 0 0 40px; }
+  textarea { width: 100%; min-height: 90px; background: #000; color: #fff; border: 1px solid #333; border-radius: 0; padding: 14px; font: inherit; resize: vertical; outline: none; }
+  textarea:focus { border-color: #fff; }
+  .zeile { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 56px; font-size: 13px; color: #777; }
+  button { background: #fff; color: #000; border: 0; padding: 9px 20px; font: inherit; font-size: 14px; cursor: pointer; }
+  button.leise { background: none; color: #555; padding: 0; font-size: 12px; }
+  h2 { font-size: 13px; font-weight: 500; letter-spacing: .15em; text-transform: uppercase; color: #888; margin: 48px 0 14px; padding-bottom: 8px; border-bottom: 1px solid #222; }
+  .notiz { padding: 12px 0; border-bottom: 1px solid #111; white-space: pre-wrap; }
+  .notiz small { display: block; color: #555; font-size: 12px; margin-top: 4px; }
+  .notiz b { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Ideen</h1>
+
+<textarea id="eingabe" placeholder="Neue Idee oder Notiz …"></textarea>
+<div class="zeile"><span id="status"></span><button id="speichern">Speichern</button></div>
+
+<div id="liste"></div>
+<p style="margin-top:80px"><button class="leise" id="schluessel">Schlüssel</button></p>
+
+<script>
+const REPO = "nadercbz/ideen-notizbuch", DATEI = "notes.json";
+const API = `https://api.github.com/repos/${REPO}/contents/${DATEI}`;
+const $ = id => document.getElementById(id);
+const lies = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+let daten = { eingang: [], themen: [] }, sha = null;
+
+const b64ToText = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const textToB64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function zeige() {
+  const lokal = JSON.parse(lies("lokal") || "[]");
+  const eingang = [...lokal, ...daten.eingang];
+  let html = "";
+  if (eingang.length) html += `<h2>Eingang · wird sortiert</h2>` + eingang.map(n => notiz(n)).join("");
+  for (const t of daten.themen) {
+    html += `<h2>${esc(t.name)}</h2>` + t.notizen.map(n => notiz(n)).join("");
+  }
+  $("liste").innerHTML = html || `<p style="color:#555">Noch keine Notizen.</p>`;
+}
+const notiz = n => `<div class="notiz">${n.titel ? `<b>${esc(n.titel)}</b>\n` : ""}${esc(n.text)}<small>${esc(n.datum || "")}</small></div>`;
+
+async function laden() {
+  try {
+    const kopf = { Accept: "application/vnd.github+json" };
+    const t = lies("token"); if (t) kopf.Authorization = `Bearer ${t}`;
+    const r = await fetch(API + "?t=" + Date.now(), { headers: kopf, cache: "no-store" });
+    if (!r.ok) throw 0;
+    const j = await r.json(); sha = j.sha; daten = JSON.parse(b64ToText(j.content));
+  } catch {
+    try { daten = await (await fetch(DATEI + "?t=" + Date.now())).json(); } catch {}
+  }
+  zeige();
+}
+
+async function speichern() {
+  const text = $("eingabe").value.trim(); if (!text) return;
+  const n = { text, datum: new Date().toLocaleDateString("de-DE") };
+  const token = lies("token");
+  $("status").textContent = "Speichere …";
+  if (token) {
+    try {
+      await laden();
+      daten.eingang.unshift(n);
+      const r = await fetch(API, { method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+        body: JSON.stringify({ message: "Neue Notiz", content: textToB64(JSON.stringify(daten, null, 2) + "\n"), sha }) });
+      if (!r.ok) throw 0;
+      sha = (await r.json()).content.sha;
+      $("eingabe").value = ""; $("status").textContent = "Gespeichert"; zeige(); return;
+    } catch { daten.eingang.shift(); }
+  }
+  const lokal = JSON.parse(lies("lokal") || "[]"); lokal.unshift(n); schreib("lokal", JSON.stringify(lokal));
+  $("eingabe").value = ""; $("status").textContent = token ? "Offline gespeichert (nur auf diesem Gerät)" : "Nur auf diesem Gerät gespeichert, Schlüssel fehlt";
+  zeige();
+}
+
+$("speichern").onclick = speichern;
+$("eingabe").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) speichern(); });
+$("schluessel").onclick = () => {
+  const t = prompt("GitHub Schlüssel (fine-grained token, nur für ideen-notizbuch, Contents: Read and write). Leer lassen zum Entfernen:");
+  if (t === null) return;
+  try { t.trim() ? localStorage.setItem("token", t.trim()) : localStorage.removeItem("token"); } catch {}
+  laden();
+};
+laden();
+</script>
+</body>
+</html>
