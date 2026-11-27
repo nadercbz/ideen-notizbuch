@@ -21,5 +21,12 @@
         }
       ]
     }
+  ],
+  "erinnerungen": [
+    {
+      "text": "Meinen Content hochladen und das komplette Portfolio von Social Bites hochladen.",
+      "datum": "27.11.2026",
+      "erledigt": false
+    }
   ]
 }

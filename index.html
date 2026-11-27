@@ -8,7 +8,9 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #000; color: #fff; }
   body { font: 17px/1.55 -apple-system, "Helvetica Neue", Arial, sans-serif; max-width: 680px; margin: 0 auto; padding: 48px 20px 120px; }
-  h1 { font-size: 15px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; margin: 0 0 40px; }
+  nav { display: flex; gap: 28px; margin: 0 0 40px; }
+  nav button { background: none; color: #555; padding: 0 0 4px; font-size: 15px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; border-bottom: 1px solid transparent; }
+  nav button.an { color: #fff; border-color: #fff; }
   textarea { width: 100%; min-height: 90px; background: #000; color: #fff; border: 1px solid #333; border-radius: 0; padding: 14px; font: inherit; resize: vertical; outline: none; }
   textarea:focus { border-color: #fff; }
   .zeile { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 56px; font-size: 13px; color: #777; }
@@ -18,10 +20,14 @@
   .notiz { padding: 12px 0; border-bottom: 1px solid #111; white-space: pre-wrap; }
   .notiz small { display: block; color: #555; font-size: 12px; margin-top: 4px; }
   .notiz b { font-weight: 600; }
+  .erin { display: flex; gap: 14px; align-items: flex-start; }
+  .erin .haken { flex: none; width: 20px; height: 20px; margin-top: 3px; padding: 0; background: none; border: 1px solid #fff; border-radius: 50%; color: #000; font-size: 12px; line-height: 18px; }
+  .erin.fertig { color: #555; text-decoration: line-through; }
+  .erin.fertig .haken { background: #555; border-color: #555; }
 </style>
 </head>
 <body>
-<h1>Ideen</h1>
+<nav><button id="tab-ideen" class="an">Ideen</button><button id="tab-erinnerungen">Erinnerungen</button></nav>
 
 <textarea id="eingabe" placeholder="Neue Idee oder Notiz …"></textarea>
 <div class="zeile"><span id="status"></span><button id="speichern">Speichern</button></div>
@@ -35,23 +41,35 @@ const API = `https://api.github.com/repos/${REPO}/contents/${DATEI}`;
 const $ = id => document.getElementById(id);
 const lies = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const schreib = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-let daten = { eingang: [], themen: [] }, sha = null;
+let daten = { eingang: [], themen: [], erinnerungen: [] }, sha = null;
+let tab = lies("tab") === "erinnerungen" ? "erinnerungen" : "ideen";
 
 const b64ToText = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, "")), c => c.charCodeAt(0)));
 const textToB64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
-const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const heute = () => new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+const lokal = k => JSON.parse(lies(k) || "[]");
 
 function zeige() {
-  const lokal = JSON.parse(lies("lokal") || "[]");
-  const eingang = [...lokal, ...daten.eingang];
+  $("tab-ideen").classList.toggle("an", tab === "ideen");
+  $("tab-erinnerungen").classList.toggle("an", tab === "erinnerungen");
+  $("eingabe").placeholder = tab === "ideen" ? "Neue Idee oder Notiz …" : "Woran soll ich dich erinnern?";
   let html = "";
-  if (eingang.length) html += `<h2>Eingang · wird sortiert</h2>` + eingang.map(n => notiz(n)).join("");
-  for (const t of daten.themen) {
-    html += `<h2>${esc(t.name)}</h2>` + t.notizen.map(n => notiz(n)).join("");
+  if (tab === "ideen") {
+    const eingang = [...lokal("lokal"), ...daten.eingang];
+    if (eingang.length) html += `<h2>Eingang · wird sortiert</h2>` + eingang.map(notiz).join("");
+    for (const t of daten.themen) html += `<h2>${esc(t.name)}</h2>` + t.notizen.map(notiz).join("");
+  } else {
+    const alle = (daten.erinnerungen || []).map((e, i) => ({ ...e, i }));
+    const offen = [...lokal("lokalErin").map(e => ({ ...e, i: -1 })), ...alle.filter(e => !e.erledigt)];
+    const fertig = alle.filter(e => e.erledigt);
+    if (offen.length) html += `<h2>Offen</h2>` + offen.map(erin).join("");
+    if (fertig.length) html += `<h2>Erledigt</h2>` + fertig.map(erin).join("");
   }
-  $("liste").innerHTML = html || `<p style="color:#555">Noch keine Notizen.</p>`;
+  $("liste").innerHTML = html || `<p style="color:#555">Noch nichts hier.</p>`;
 }
 const notiz = n => `<div class="notiz">${n.titel ? `<b>${esc(n.titel)}</b>\n` : ""}${esc(n.text)}<small>${esc(n.datum || "")}</small></div>`;
+const erin = e => `<div class="notiz erin${e.erledigt ? " fertig" : ""}"><button class="haken" data-i="${e.i}" title="Erledigt">${e.erledigt ? "✓" : ""}</button><div>${esc(e.text)}<small>${esc(e.datum || "")}${e.wann ? " · bis " + esc(e.wann) : ""}</small></div></div>`;
 
 async function laden() {
   try {
@@ -63,30 +81,45 @@ async function laden() {
   } catch {
     try { daten = await (await fetch(DATEI + "?t=" + Date.now())).json(); } catch {}
   }
+  daten.erinnerungen ||= [];
   zeige();
+}
+
+// Lädt den neuesten Stand, ändert ihn und schreibt ihn zurück ins Repo.
+async function aendern(fn, nachricht) {
+  const token = lies("token"); if (!token) return false;
+  try {
+    await laden(); fn(daten);
+    const r = await fetch(API, { method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+      body: JSON.stringify({ message: nachricht, content: textToB64(JSON.stringify(daten, null, 2) + "\n"), sha }) });
+    if (!r.ok) throw 0;
+    sha = (await r.json()).content.sha; zeige(); return true;
+  } catch { await laden(); return false; }
 }
 
 async function speichern() {
   const text = $("eingabe").value.trim(); if (!text) return;
-  const n = { text, datum: new Date().toLocaleDateString("de-DE") };
-  const token = lies("token");
+  const n = { text, datum: heute() };
+  const ideen = tab === "ideen";
   $("status").textContent = "Speichere …";
-  if (token) {
-    try {
-      await laden();
-      daten.eingang.unshift(n);
-      const r = await fetch(API, { method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
-        body: JSON.stringify({ message: "Neue Notiz", content: textToB64(JSON.stringify(daten, null, 2) + "\n"), sha }) });
-      if (!r.ok) throw 0;
-      sha = (await r.json()).content.sha;
-      $("eingabe").value = ""; $("status").textContent = "Gespeichert"; zeige(); return;
-    } catch { daten.eingang.shift(); }
-  }
-  const lokal = JSON.parse(lies("lokal") || "[]"); lokal.unshift(n); schreib("lokal", JSON.stringify(lokal));
-  $("eingabe").value = ""; $("status").textContent = token ? "Offline gespeichert (nur auf diesem Gerät)" : "Nur auf diesem Gerät gespeichert, Schlüssel fehlt";
+  const ok = await aendern(d => ideen ? d.eingang.unshift(n) : d.erinnerungen.unshift({ ...n, erledigt: false }), ideen ? "Neue Notiz" : "Neue Erinnerung");
+  $("eingabe").value = "";
+  if (ok) { $("status").textContent = "Gespeichert"; return; }
+  const k = ideen ? "lokal" : "lokalErin"; const l = lokal(k); l.unshift(n); schreib(k, JSON.stringify(l));
+  $("status").textContent = lies("token") ? "Offline gespeichert (nur auf diesem Gerät)" : "Nur auf diesem Gerät gespeichert, Schlüssel fehlt";
   zeige();
 }
 
+$("liste").addEventListener("click", async e => {
+  const b = e.target.closest(".haken"); if (!b) return;
+  const i = +b.dataset.i; if (i < 0) return;
+  $("status").textContent = "Speichere …";
+  const ok = await aendern(d => { d.erinnerungen[i].erledigt = !d.erinnerungen[i].erledigt; }, "Erinnerung abgehakt");
+  $("status").textContent = ok ? "Gespeichert" : "Abhaken braucht den Schlüssel";
+});
+const wechsel = t => { tab = t; schreib("tab", t); $("status").textContent = ""; zeige(); };
+$("tab-ideen").onclick = () => wechsel("ideen");
+$("tab-erinnerungen").onclick = () => wechsel("erinnerungen");
 $("speichern").onclick = speichern;
 $("eingabe").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) speichern(); });
 $("schluessel").onclick = () => {
