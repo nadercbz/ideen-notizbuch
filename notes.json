@@ -5,6 +5,11 @@
       "name": "Content Ideen",
       "notizen": [
         {
+          "titel": "Vorstellungsvideo: Zeigen statt erzählen",
+          "text": "Keine typische Ad, in der ich rede und aufzähle, was ich kann. Einstieg: \"Ey, ich sag euch nicht wie in jedem Video, was ich kann und was ihr bei mir bekommt. Ich zeig euch einfach, was ich alles schon gemacht habe.\" Danach nur noch die Projekte zeigen, die ich bisher gemacht habe. Vorher Videoaufnahmen von allen Projekten machen. Wird noch gemeinsam ausgearbeitet.",
+          "datum": "02.12.2026"
+        },
+        {
           "titel": "Arbeiten mit der Meta Brille vorstellen",
           "text": "POV Content: Ich setze die Meta Brille auf und stelle meine Arbeiten aus meiner Sicht vor.",
           "datum": "26.11.2026"
@@ -26,6 +31,11 @@
     {
       "text": "Meinen Content hochladen und das komplette Portfolio von Social Bites hochladen.",
       "datum": "27.11.2026",
+      "erledigt": false
+    },
+    {
+      "text": "Videoaufnahmen von meinen bisherigen Projekten machen, für das Vorstellungsvideo \"Zeigen statt erzählen\".",
+      "datum": "02.12.2026",
       "erledigt": false
     }
   ]
