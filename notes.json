@@ -25,6 +25,16 @@
           "datum": "26.11.2026"
         }
       ]
+    },
+    {
+      "name": "Agenten und Dashboard",
+      "notizen": [
+        {
+          "titel": "Agenten Insel",
+          "text": "Eine Insel, auf der sich meine Agenten frei bewegen und sich von der Arbeit ausruhen können. Soll heute (04.12.2026) umgesetzt werden, Plan kommt zuerst.",
+          "datum": "04.12.2026"
+        }
+      ]
     }
   ],
   "erinnerungen": [
